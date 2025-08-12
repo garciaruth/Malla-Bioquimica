@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Malla curricular interactiva //Colocas el nombre//</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f6faf9;
+      --card:#ffffff;
+      --muted:#7b8a89;
+      --accent:#88c0b6;
+      --accent-dark:#6aa79a;
+      --locked:#e6f0ef;
+      --ok:#bfe7d6;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    body{background:var(--bg);margin:0;padding:24px;color:#153b36}
+    h1{font-size:20px;margin:0 0 12px}
+    .container{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+    .column{background:var(--card);border-radius:12px;box-shadow:0 6px 18px rgba(14,30,26,0.06);padding:14px;min-width:260px;flex:1}
+    .year-title{font-weight:600;color:var(--accent-dark);margin-bottom:8px}
+    .term{margin-bottom:12px}
+    .term h3{margin:6px 0;font-size:14px;color:#2b5a53}
+    .course{background:linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.9));border-radius:8px;padding:10px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;cursor:pointer;border:1px solid rgba(9,24,21,0.04);position:relative}
+    .course.locked{background:var(--locked);opacity:0.9;cursor:not-allowed}
+    .course .meta{font-size:12px;color:var(--muted)}
+    .badge{padding:6px 8px;border-radius:999px;font-size:12px}
+    .status-none{background:transparent;color:var(--muted);border:1px dashed #dbece8}
+    .status-cursada{background:linear-gradient(90deg,var(--accent) 0%, #cfe9e1 100%);color:#05362f}
+    .status-aprobada{background:linear-gradient(90deg,#90e2b8 0%,var(--ok) 100%);color:#03422b}
+    .tooltip{position:absolute;left:calc(100% + 8px);top:6px;background:#fff;padding:8px;border-radius:8px;box-shadow:0 6px 14px rgba(6,20,18,0.08);min-width:220px;z-index:30;font-size:13px}
+    .small{font-size:12px;color:var(--muted)}
+    .controls{margin:12px 0 18px;display:flex;gap:8px;align-items:center}
+    button{background:var(--accent);border:none;color:white;padding:8px 12px;border-radius:8px;cursor:pointer}
+    .legend{display:flex;gap:8px;align-items:center;margin-top:8px}
+    .legend span{display:flex;gap:6px;align-items:center;font-size:13px}
+    .dot{width:14px;height:14px;border-radius:4px}
+    footer{margin-top:18px;font-size:13px;color:var(--muted)}
+    @media (max-width:900px){.container{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <h1>Malla curricular interactiva — //Colocas el nombre//</h1>
+  <div class="controls">
+    <button id="resetBtn">Resetear progreso</button>
+    <div class="legend">
+      <span><span class="dot" style="background:transparent;border:1px dashed #dbece8"></span> Sin marcar</span>
+      <span><span class="dot" style="background:var(--accent)"></span> Cursada</span>
+      <span><span class="dot" style="background:var(--ok)"></span> Aprobada</span>
+    </div>
+  </div>
+
+  <div class="container" id="board"></div>
+
+  <footer>Haz click en una materia para cambiar su estado: sin marcar → cursada → aprobada. Las materias con requisitos aparecerán bloqueadas hasta cumplirlos; pasa el cursor para ver qué falta. El progreso se guarda automáticamente en tu navegador.</footer>
+
+  <script>
+    /* ==================== Datos de materias ==================== */
+    const materias = [
+      // Primer año
+      {id:'BBI39', code:'EXPRESION', name:'EXPRESIÓN ORAL Y ESCRITA', year:1, term:1, prereqs:[]},
+      {id:'BBI37', code:'FISICAI', name:'FISICA I', year:1, term:1, prereqs:[]},
+      {id:'BBI38', code:'MATEMATICAI', name:'MATEMATICA I', year:1, term:1, prereqs:[]},
+      {id:'BBI36', code:'QUIMICA_GEN', name:'QUIMICA GENERAL', year:1, term:1, prereqs:[]},
+
+      // Primer año - 2do cuatrimestre
+      {id:'BBI41', code:'FISICAII', name:'FISICA II', year:1, term:2, prereqs:[{id:'BBI37', cond:'Cursada'},{id:'BBI37', cond:'Aprobada'}]},
+      {id:'BBI43', code:'INFORMATICA', name:'INFORMATICA', year:1, term:2, prereqs:[{id:'BBI39', cond:'Aprobada'}]},
+      {id:'BBI42', code:'MATEMATICAII', name:'MATEMATICA II', year:1, term:2, prereqs:[{id:'BBI38', cond:'Cursada'},{id:'BBI38', cond:'Aprobada'}]},
+      {id:'BBI40', code:'QUIMICA_INORG', name:'QUIMICA INORGANICA (BBI40)', year:1, term:2, prereqs:[{id:'BBI36', cond:'Cursada'},{id:'BBI36', cond:'Aprobada'}]},
+
+      // Segundo año - 1er cuatrimestre
+      {id:'BBI44', code:'BIOESTADISTICA', name:'BIOESTADISTICA (BBI44)', year:2, term:1, prereqs:[{id:'BBI42',cond:'Cursada'},{id:'BBI43',cond:'Cursada'},{id:'BBI38',cond:'Aprobada'},{id:'BBI39',cond:'Aprobada'}]},
+      {id:'BBI46', code:'FISICO_QUIM', name:'FISICO QUIMICA (BBI46)', year:2, term:1, prereqs:[{id:'BBI40',cond:'Cursada'},{id:'BBI41',cond:'Cursada'},{id:'BBI42',cond:'Cursada'},{id:'BBI36',cond:'Aprobada'},{id:'BBI37',cond:'Aprobada'},{id:'BBI38',cond:'Aprobada'}]},
+      {id:'BBI45', code:'QUIMICA_ORG_I', name:'QUIMICA ORGANICA I (BBI45)', year:2, term:1, prereqs:[{id:'BBI40',cond:'Cursada'},{id:'BBI41',cond:'Cursada'},{id:'BBI36',cond:'Aprobada'},{id:'BBI37',cond:'Aprobada'},{id:'BBI39',cond:'Aprobada'}]},
+
+      // Segundo año - 2do cuatrimestre
+      {id:'BBI49', code:'BIOLOGIA', name:'BIOLOGIA GENERAL Y CELULAR (BBI49)', year:2, term:2, prereqs:[{id:'BBI44',cond:'Cursada'},{id:'BBI45',cond:'Cursada'},{id:'BBI41',cond:'Aprobada'}]},
+      {id:'BBI50', code:'INGLES', name:'INGLES (BBI50)', year:2, term:2, prereqs:[{id:'BBI43',cond:'Cursada'},{id:'BBI39',cond:'Aprobada'}]},
+      {id:'BBI47', code:'QUIM_ANALITICA', name:'QUIMICA ANALITICA GENERAL (BBI47)', year:2, term:2, prereqs:[{id:'BBI45',cond:'Cursada'},{id:'BBI46',cond:'Cursada'},{id:'BBI40',cond:'Aprobada'}]},
+      {id:'BBI48', code:'QUIM_ORG_II', name:'QUIMICA ORGANICA II (BBI48)', year:2, term:2, prereqs:[{id:'BBI40',cond:'Aprobada'},{id:'BBI45',cond:'Cursada'}]},
+
+      // Tercer año - 1er cuatrimestre
+      {id:'BBI52', code:'ANATOMO', name:'ANATOMO-HISTOLOGIA (BBI52)', year:3, term:1, prereqs:[{id:'BBI49',cond:'Cursada'},{id:'BBI42',cond:'Aprobada'},{id:'BBI43',cond:'Aprobada'}]},
+      {id:'BBI53', code:'METODOLOGIA', name:'METODOLOGIA DE LA INVESTIGACION CIENTIFICA (BBI53)', year:3, term:1, prereqs:[{id:'BBI50',cond:'Cursada'},{id:'BBI43',cond:'Aprobada'},{id:'BBI44',cond:'Aprobada'}]},
+      {id:'BBI51', code:'QUIM_BIO', name:'QUIMICA BIOLOGICA (BBI51)', year:3, term:1, prereqs:[{id:'BBI47',cond:'Cursada'},{id:'BBI48',cond:'Cursada'},{id:'BBI49',cond:'Cursada'},{id:'BBI42',cond:'Aprobada'},{id:'BBI43',cond:'Aprobada'}]},
+
+      // Tercer año - 2do cuatrimestre
+      {id:'BBI57', code:'BIOFISICA', name:'BIOFISICA (BBI57)', year:3, term:2, prereqs:[{id:'BBI51',cond:'Cursada'},{id:'BBI46',cond:'Aprobada'},{id:'BBI47',cond:'Aprobada'}]},
+      {id:'BBI56', code:'BIOLOGIA_MOL', name:'BIOLOGIA MOLECULAR (BBI56)', year:3, term:2, prereqs:[{id:'BBI50',cond:'Cursada'},{id:'BBI51',cond:'Cursada'},{id:'BBI52',cond:'Cursada'},{id:'BBI45',cond:'Aprobada'},{id:'BBI46',cond:'Aprobada'}]},
+      {id:'BBI54', code:'FISIOLOGIA', name:'FISIOLOGIA HUMANA (BBI54)', year:3, term:2, prereqs:[{id:'BBI51',cond:'Cursada'},{id:'BBI52',cond:'Cursada'},{id:'BBI44',cond:'Aprobada'}]},
+      {id:'BBI55', code:'MICROBIO', name:'MICROBIOLOGIA GENERAL (BBI55)', year:3, term:2, prereqs:[{id:'BBI50',cond:'Cursada'},{id:'BBI51',cond:'Cursada'},{id:'BBI45',cond:'Aprobada'}]},
+
+      // Cuarto año - 1er cuatrimestre
+      {id:'BBI61', code:'BACT_VIR', name:'BACTERIOLOGIA Y VIROLOGIA (BBI61)', year:4, term:1, prereqs:[{id:'BBI55',cond:'Cursada'},{id:'BBI56',cond:'Cursada'},{id:'BBI49',cond:'Aprobada'},{id:'BBI50',cond:'Aprobada'}]},
+      {id:'BBI58', code:'INMUNO', name:'INMUNOLOGIA GENERAL (BBI58)', year:4, term:1, prereqs:[{id:'BBI54',cond:'Cursada'},{id:'BBI55',cond:'Cursada'},{id:'BBI56',cond:'Cursada'},{id:'BBI48',cond:'Aprobada'},{id:'BBI49',cond:'Aprobada'}]},
+      {id:'BBI59', code:'PATOLOGIA', name:'PATOLOGIA HUMANA (BBI59)', year:4, term:1, prereqs:[{id:'BBI54',cond:'Cursada'},{id:'BBI55',cond:'Cursada'},{id:'BBI56',cond:'Cursada'},{id:'BBI49',cond:'Aprobada'}]},
+      {id:'BBI60', code:'QUIM_ANAL_CLIN', name:'QUIMICA ANALITICA CLINICA (BBI60)', year:4, term:1, prereqs:[{id:'BBI54',cond:'Cursada'},{id:'BBI57',cond:'Cursada'},{id:'BBI47',cond:'Aprobada'},{id:'BBI48',cond:'Aprobada'}]},
+
+      // Cuarto año - 2do cuatrimestre
+      {id:'BBI63', code:'ANAL_CLIN_I', name:'ANALISIS CLINICOS I (BBI63)', year:4, term:2, prereqs:[{id:'BBI58',cond:'Cursada'},{id:'BBI59',cond:'Cursada'},{id:'BBI60',cond:'Cursada'},{id:'BBI51',cond:'Aprobada'},{id:'BBI52',cond:'Aprobada'},{id:'BBI53',cond:'Aprobada'}]},
+      {id:'BBI65', code:'BROMATO', name:'BROMATOLOGIA (BBI65)', year:4, term:2, prereqs:[{id:'BBI61',cond:'Cursada'},{id:'BBI51',cond:'Aprobada'}]},
+      {id:'BBI62', code:'FARMACO', name:'FARMACOLOGIA (BBI62)', year:4, term:2, prereqs:[{id:'BBI58',cond:'Cursada'},{id:'BBI59',cond:'Cursada'},{id:'BBI51',cond:'Aprobada'},{id:'BBI52',cond:'Aprobada'}]},
+      {id:'BBI64', code:'QUIM_BIO_PAT', name:'QUIMICA BIOLOGICA PATOLOGICA (BBI64)', year:4, term:2, prereqs:[{id:'BBI58',cond:'Cursada'},{id:'BBI59',cond:'Cursada'},{id:'BBI51',cond:'Aprobada'},{id:'BBI52',cond:'Aprobada'}]},
+
+      // Quinto año - 1er cuatrimestre
+      {id:'BBI68', code:'ANAL_CLIN_II', name:'ANALISIS CLINICOS II (BBI68)', year:5, term:1, prereqs:[{id:'BBI62',cond:'Cursada'},{id:'BBI63',cond:'Cursada'},{id:'BBI54',cond:'Aprobada'},{id:'BBI56',cond:'Aprobada'},{id:'BBI57',cond:'Aprobada'}]},
+      {id:'BBI66', code:'PARASITO', name:'PARASITOLOGIA Y MICOLOGIA (BBI66)', year:5, term:1, prereqs:[{id:'BBI59',cond:'Cursada'},{id:'BBI55',cond:'Aprobada'}]},
+      {id:'BBI67', code:'TOXIC', name:'TOXICOLOGIA Y QUIMICA LEGAL (BBI67)', year:5, term:1, prereqs:[{id:'BBI62',cond:'Cursada'},{id:'BBI54',cond:'Aprobada'},{id:'BBI57',cond:'Aprobada'}]},
+      {id:'BBI69', code:'ELECTIVA_I', name:'ELECTIVA I (BBI69)', year:5, term:1, prereqs:[]},
+      {id:'BBI71', code:'ELECTIVA_II', name:'ELECTIVA II (BBI71)', year:5, term:2, prereqs:[]},
+      {id:'BBI76', code:'LEG_ETICA', name:'LEGISLACION Y ETICA PROFESIONAL (BBI76)', year:5, term:2, prereqs:[{id:'BBI68',cond:'Cursada'},{id:'BBI63',cond:'Aprobada'}]},
+      {id:'BBI72', code:'PRACTICA', name:'PRACTICA PROFESIONAL (BBI72)', year:5, term:2, prereqs:[]}
+    ];
+
+    /* ==================== Estado y almacenamiento ==================== */
+    const STORAGE_KEY = 'malla_progress_v1';
+    let state = {};
+
+    function loadState(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){ try{ state = JSON.parse(raw);}catch(e){ state = {} }}
+      // initialize
+      materias.forEach(m=>{ if(!state[m.id]) state[m.id] = {status:'none'} });
+    }
+    function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    /* ==================== Lógica de bloqueo ==================== */
+    function meetsPrereq(pr){
+      // pr = {id, cond}
+      const cur = state[pr.id]?.status || 'none';
+      if(pr.cond === 'Aprobada') return cur === 'aprobada';
+      if(pr.cond === 'Cursada') return cur === 'cursada' || cur === 'aprobada';
+      return false;
+    }
+    function getMissingPrereqs(mat){
+      const missing = [];
+      (mat.prereqs||[]).forEach(pr=>{ if(!meetsPrereq(pr)) missing.push(pr) });
+      return missing;
+    }
+
+    /* ==================== Render ==================== */
+    const board = document.getElementById('board');
+    function render(){
+      board.innerHTML = '';
+      const years = [1,2,3,4,5];
+      years.forEach(y=>{
+        const col = document.createElement('div'); col.className='column';
+        const title = document.createElement('div'); title.className='year-title'; title.textContent = y + (y===1? 'º Año (Primer año)':'º Año');
+        col.appendChild(title);
+
+        // group by term
+        [1,2].forEach(term=>{
+          const group = document.createElement('div'); group.className='term';
+          const termTitle = document.createElement('h3'); termTitle.textContent = term===1? 'Primer cuatrimestre':'Segundo cuatrimestre';
+          group.appendChild(termTitle);
+
+          materias.filter(m=>m.year===y && m.term===term).forEach(m=>{
+            const c = document.createElement('div'); c.className='course'; c.dataset.id = m.id;
+
+            const titleWrap = document.createElement('div');
+            const name = document.createElement('div'); name.style.fontWeight='600'; name.textContent = m.name;
+            const meta = document.createElement('div'); meta.className='meta small'; meta.textContent = m.code + ' — ' + m.id;
+            titleWrap.appendChild(name); titleWrap.appendChild(meta);
+
+            const status = document.createElement('div');
+            const st = state[m.id].status || 'none';
+            const badge = document.createElement('span'); badge.className='badge';
+            badge.classList.add(st==='none'? 'status-none' : st==='cursada'? 'status-cursada': 'status-aprobada');
+            badge.textContent = st==='none'? 'Sin marcar' : st==='cursada'? 'Cursada' : 'Aprobada';
+            status.appendChild(badge);
+
+            c.appendChild(titleWrap); c.appendChild(status);
+
+            // locked?
+            const missing = getMissingPrereqs(m);
+            if(missing.length){ c.classList.add('locked');
+              // tooltip text
+              const tip = document.createElement('div'); tip.className='tooltip';
+              tip.innerHTML = '<strong>Requisitos faltantes:</strong><br>' + missing.map(pr=>{
+                // find name
+                const mm = materias.find(x=>x.id===pr.id);
+                const nm = mm? mm.name : pr.id;
+                return `<div style="margin-top:6px">• ${nm} — requiere: <em>${pr.cond}</em></div>`
+              }).join('');
+              tip.style.display='none';
+              c.appendChild(tip);
+
+              c.addEventListener('mouseenter', ()=>{ tip.style.display='block'; });
+              c.addEventListener('mouseleave', ()=>{ tip.style.display='none'; });
+            }
+
+            // click to cycle state (none -> cursada -> aprobada -> none)
+            c.addEventListener('click', (e)=>{
+              // if locked, do nothing (but still show tooltip)
+              if(getMissingPrereqs(m).length) return;
+              const cur = state[m.id].status || 'none';
+              const next = cur==='none'? 'cursada' : cur==='cursada'? 'aprobada' : 'none';
+              state[m.id].status = next;
+              saveState(); render();
+            });
+
+            group.appendChild(c);
+          });
+
+          col.appendChild(group);
+        });
+
+        board.appendChild(col);
+      });
+    }
+
+    /* ==================== Init ==================== */
+    loadState(); render();
+
+    // reset button
+    document.getElementById('resetBtn').addEventListener('click', ()=>{
+      if(!confirm('¿Resetear todo el progreso?')) return;
+      materias.forEach(m=> state[m.id] = {status:'none'});
+      saveState(); render();
+    });
+
+    // small helper: export/import JSON for backup
+    window.addEventListener('keydown', (e)=>{
+      if(e.ctrlKey && e.key==='e'){ e.preventDefault(); prompt('Exporta tu progreso (copiar):', JSON.stringify(state)); }
+      if(e.ctrlKey && e.key==='i'){ e.preventDefault(); const data = prompt('Pega aquí tu progreso para importar:'); try{ state = JSON.parse(data); saveState(); render(); }catch(err){ alert('JSON inválido') }}
+    });
+  </script>
+</body>
+</html>
